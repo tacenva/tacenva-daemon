@@ -46,6 +46,18 @@ func (r *Router) handle(
 	)
 }
 
+func (r *Router) handleV2(
+	pattern string,
+	handler http.HandlerFunc,
+) {
+	r.mux.Handle(
+		pattern,
+		middleware.WithAPIVersion(
+			r.authMiddleware.Authenticate(handler),
+		),
+	)
+}
+
 func (r *Router) registerHealthRoutes() {
 	r.mux.HandleFunc("GET /health", func(
 		w http.ResponseWriter,
@@ -66,78 +78,6 @@ func (r *Router) registerAuthRoutes(
 	r.handle(
 		"QUERY /auth/",
 		handler.Data,
-	)
-}
-
-func (r *Router) registerVaultRoutes(
-	handler *vault.Handler,
-) {
-	// Vault
-	r.handle(
-		"GET /vault/changes/count",
-		handler.VaultChangeCount,
-	)
-
-	r.handle(
-		"QUERY /vault/changes/count",
-		handler.VaultChangeCount,
-	)
-
-	r.handle(
-		"GET /vault/changes",
-		handler.GetVaultChangesAfter,
-	)
-
-	r.handle(
-		"QUERY /vault/changes",
-		handler.GetVaultChangesAfter,
-	)
-
-	r.handle(
-		"POST /vault/sync",
-		handler.SyncVault,
-	)
-
-	// Access Group
-	r.handle(
-		"GET /vault/access-groups",
-		handler.AllAccessGroup,
-	)
-
-	// Record
-	r.handle(
-		"GET /vault/{vaultID}/record/blob",
-		handler.GetRecordBlob,
-	)
-
-	r.handle(
-		"POST /vault/{vaultID}/record/blob",
-		handler.StoreRecordBlob,
-	)
-
-	r.handle(
-		"GET /vault/{vaultID}/record/changes/count",
-		handler.RecordChangeCount,
-	)
-
-	r.handle(
-		"QUERY /vault/{vaultID}/record/changes/count",
-		handler.RecordChangeCount,
-	)
-
-	r.handle(
-		"GET /vault/{vaultID}/record/changes",
-		handler.GetRecordChangesAfter,
-	)
-
-	r.handle(
-		"QUERY /vault/{vaultID}/record/changes",
-		handler.GetRecordChangesAfter,
-	)
-
-	r.handle(
-		"POST /vault/{vaultID}/record/sync",
-		handler.SyncRecord,
 	)
 }
 

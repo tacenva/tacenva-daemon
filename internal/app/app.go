@@ -119,16 +119,16 @@ func Run(dev bool) error {
 		return err
 	}
 
-	services := tacpassapp.NewServices(
+	tacpassService := tacpassapp.NewRemoteServices(
 		appDB,
 		tacenvaService,
 	)
 
-	services.Vault.Sot.SetConfig(
+	tacpassService.Vault.SetConfig(
 		cfg.VaultDir(nil),
 	)
 
-	services.VaultRecord.Remote.SetConfig(
+	tacpassService.VaultRecord.SetConfig(
 		cfg.VaultDir(nil),
 		cfg.SotID,
 	)
@@ -136,33 +136,34 @@ func Run(dev bool) error {
 	switch {
 	case *initAccessCmd != "":
 		return initAccess(
-			services,
+			tacpassService,
 			cfg.SotID,
 			*initAccessCmd,
 		)
 
 	case *userStatus:
 		return changeUserStatusInteractive(
-			services,
+			tacpassService,
 			cfg.SotID,
 		)
 
 	case *backupCmd:
-		return runBackup(services)
+		return runBackup(tacpassService)
 
 	case *restoreCmd != "":
 		return runRestore(
-			services,
+			tacpassService,
 			*restoreCmd,
 		)
 
 	case *cancelRestoreCmd:
-		return cancelRestore(services)
+		return cancelRestore(tacpassService)
 	}
 
 	return serve(
 		cfg,
-		services,
+		tacenvaService,
+		tacpassService,
 	)
 }
 
@@ -205,7 +206,7 @@ func validateCommands(
 }
 
 func runBackup(
-	services *tacpassapp.Services,
+	services *tacpassapp.RemoteServices,
 ) error {
 	fmt.Println("Preparing backup...")
 
@@ -231,7 +232,7 @@ func runBackup(
 }
 
 func runRestore(
-	services *tacpassapp.Services,
+	services *tacpassapp.RemoteServices,
 	checkpointName string,
 ) error {
 	fmt.Printf(
@@ -265,7 +266,7 @@ func runRestore(
 }
 
 func cancelRestore(
-	services *tacpassapp.Services,
+	services *tacpassapp.RemoteServices,
 ) error {
 	fmt.Println("Cancelling pending restore...")
 
@@ -283,29 +284,31 @@ func cancelRestore(
 
 func serve(
 	cfg *config.Config,
-	services *tacpassapp.Services,
+	tacenvaService *tacenvaapp.Services,
+	tacappService *tacpassapp.RemoteServices,
 ) error {
 	authHandler := auth.NewHandler(
-		services.Auth,
+		tacenvaService.Auth,
 		cfg,
 	)
 
 	accesscontrolHandler := accesscontrol.NewHandler(
-		services.AccessControl,
+		tacappService.AccessControl,
 		cfg,
 	)
 
 	vaultHandler := vault.NewHandler(
-		services.Vault,
+		tacappService.Vault,
+		tacappService.VaultRecord,
 		cfg,
 	)
 
 	authMiddleware := middleware.NewAuth(
-		services.Auth,
+		tacenvaService.Auth,
 	)
 
 	backupHandler := backuphandler.NewHandler(
-		services.Backup,
+		tacappService.Backup,
 		cfg,
 	)
 
@@ -414,7 +417,7 @@ func OpenSQLite(
 }
 
 func initAccess(
-	services *tacpassapp.Services,
+	services *tacpassapp.RemoteServices,
 	sotID string,
 	groupName string,
 ) error {
@@ -449,7 +452,7 @@ func initAccess(
 }
 
 func changeUserStatusInteractive(
-	services *tacpassapp.Services,
+	services *tacpassapp.RemoteServices,
 	sotID string,
 ) error {
 	accessUnitList, err := services.AccessControl.Internal.AccessUnitList(
