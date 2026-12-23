@@ -1,6 +1,9 @@
 package server
 
-import "github.com/tacenva/tacenva-daemon/internal/feature/service"
+import (
+	"github.com/tacenva/tacenva-daemon/internal/feature/environment"
+	"github.com/tacenva/tacenva-daemon/internal/feature/service"
+)
 
 func (r *Router) registerServiceRoutes(
 	handler *service.Handler,
@@ -39,31 +42,31 @@ func (r *Router) registerServiceRoutes(
 }
 
 func (r *Router) registerEnvironmentRoutes(
-	handler *service.Handler,
+	handler *environment.Handler,
 ) {
 	// environment
 	r.handleV2(
 		"GET /environment/changes/count",
-		handler.ServiceChangeCount,
+		handler.EnvironmentChangeCount,
 	)
 
 	r.handleV2(
 		"QUERY /environment/changes/count",
-		handler.ServiceChangeCount,
+		handler.EnvironmentChangeCount,
 	)
 
 	r.handleV2(
 		"GET /environment/changes",
-		handler.GetServiceChangesAfter,
+		handler.GetEnvironmentChangesAfter,
 	)
 
 	r.handleV2(
 		"QUERY /environment/changes",
-		handler.GetServiceChangesAfter,
+		handler.GetEnvironmentChangesAfter,
 	)
 
 	r.handleV2(
 		"POST /environment/sync",
-		handler.SyncService,
+		handler.SyncEnvironment,
 	)
 }

@@ -17,13 +17,13 @@ import (
 )
 
 type Handler struct {
-	serviceService *service.Service
+	serviceService *service.SotService
 	serviceDir     string
 	sotID          string
 }
 
 func NewHandler(
-	serviceService *service.Service,
+	serviceService *service.SotService,
 	cfg *config.Config,
 ) *Handler {
 	return &Handler{
@@ -78,7 +78,7 @@ func (h *Handler) SyncService(
 		return
 	}
 
-	allowedChanges, err := h.serviceService.Sot.Sync(
+	allowedChanges, err := h.serviceService.Sync(
 		authorizedUser,
 		&pendingChange,
 	)
@@ -113,7 +113,7 @@ func (h *Handler) ServiceChangeCount(
 		return
 	}
 
-	pendingTotalChanges, err := h.serviceService.Sot.GetChangeCount(
+	pendingTotalChanges, err := h.serviceService.GetChangeCount(
 		authorizedUser,
 		startChangeID,
 	)
@@ -148,7 +148,7 @@ func (h *Handler) GetServiceChangesAfter(
 		return
 	}
 
-	changes, err := h.serviceService.Sot.GetChangesAfter(
+	changes, err := h.serviceService.GetChangesAfter(
 		authorizedUser,
 		req,
 	)

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"net/http"
 
-	tacenvaapp "github.com/tacenva/tacenva-core/app"
-	corebackup "github.com/tacenva/tacenva-core/backup"
+	"github.com/tacenva/tacenva-daemon/internal/feature/environment"
+	"github.com/tacenva/tacenva-daemon/internal/feature/service"
+
 	"github.com/tacenva/tacenva-core/config"
-	tacenvaentity "github.com/tacenva/tacenva-core/entity"
 	"github.com/tacenva/tacenva-daemon/internal/feature/accesscontrol"
 	"github.com/tacenva/tacenva-daemon/internal/feature/auth"
 	backuphandler "github.com/tacenva/tacenva-daemon/internal/feature/backup"
@@ -18,7 +18,12 @@ import (
 	"github.com/tacenva/tacenva-daemon/internal/server"
 	"github.com/tacenva/tacenva-daemon/internal/tls"
 	"github.com/tacenva/tacenva-daemon/internal/vpn"
+
+	tacenvaapp "github.com/tacenva/tacenva-core/app"
+	corebackup "github.com/tacenva/tacenva-core/backup"
+	tacenvaentity "github.com/tacenva/tacenva-core/entity"
 	tacpassapp "github.com/tacenva/tacpass-core/app"
+	tacvarsapp "github.com/tacenva/tacvars-core/app"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -133,6 +138,13 @@ func Run(dev bool) error {
 		cfg.SotID,
 	)
 
+	// [TODO] FIXING nil to be exist function
+	tacvarsservices := tacvarsapp.NewRemoteServices(
+		appDB,
+		tacenvaService,
+		nil,
+	)
+
 	switch {
 	case *initAccessCmd != "":
 		return initAccess(
@@ -164,6 +176,7 @@ func Run(dev bool) error {
 		cfg,
 		tacenvaService,
 		tacpassService,
+		tacvarsservices,
 	)
 }
 
@@ -285,7 +298,8 @@ func cancelRestore(
 func serve(
 	cfg *config.Config,
 	tacenvaService *tacenvaapp.Services,
-	tacappService *tacpassapp.RemoteServices,
+	tacpassService *tacpassapp.RemoteServices,
+	tacvarsService *tacvarsapp.RemoteServices,
 ) error {
 	authHandler := auth.NewHandler(
 		tacenvaService.Auth,
@@ -293,13 +307,23 @@ func serve(
 	)
 
 	accesscontrolHandler := accesscontrol.NewHandler(
-		tacappService.AccessControl,
+		tacpassService.AccessControl,
 		cfg,
 	)
 
 	vaultHandler := vault.NewHandler(
-		tacappService.Vault,
-		tacappService.VaultRecord,
+		tacpassService.Vault,
+		tacpassService.VaultRecord,
+		cfg,
+	)
+
+	serviceHandler := service.NewHandler(
+		tacvarsService.Service,
+		cfg,
+	)
+
+	environmentHandler := environment.NewHandler(
+		tacvarsService.Environment,
 		cfg,
 	)
 
@@ -308,7 +332,7 @@ func serve(
 	)
 
 	backupHandler := backuphandler.NewHandler(
-		tacappService.Backup,
+		tacpassService.Backup,
 		cfg,
 	)
 
@@ -317,6 +341,8 @@ func serve(
 		authHandler,
 		accesscontrolHandler,
 		vaultHandler,
+		serviceHandler,
+		environmentHandler,
 		backupHandler,
 	)
 
