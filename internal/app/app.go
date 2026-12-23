@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	tacenvaapp "github.com/tacenva/tacenva-core/app"
 	corebackup "github.com/tacenva/tacenva-core/backup"
 	"github.com/tacenva/tacenva-core/config"
 	tacenvaentity "github.com/tacenva/tacenva-core/entity"
@@ -92,7 +93,7 @@ func Run(dev bool) error {
 	}
 
 	appDB, err := OpenSQLite(
-		cfg.Path(config.AppDBFileName),
+		cfg.AppDBFilepath(),
 	)
 	if err != nil {
 		return err
@@ -103,13 +104,13 @@ func Run(dev bool) error {
 	}
 
 	backupDB, err := OpenSQLite(
-		cfg.Path(config.BackupDBFileName),
+		cfg.BackupDBFilepath(),
 	)
 	if err != nil {
 		return err
 	}
 
-	services, err := tacpassapp.NewServices(
+	tacenvaService, err := tacenvaapp.NewServices(
 		appDB,
 		backupDB,
 		cfg,
@@ -118,12 +119,17 @@ func Run(dev bool) error {
 		return err
 	}
 
+	services := tacpassapp.NewServices(
+		appDB,
+		tacenvaService,
+	)
+
 	services.Vault.Sot.SetConfig(
-		cfg.VaultDir(),
+		cfg.VaultDir(nil),
 	)
 
 	services.VaultRecord.Remote.SetConfig(
-		cfg.VaultDir(),
+		cfg.VaultDir(nil),
 		cfg.SotID,
 	)
 
@@ -368,8 +374,8 @@ func serve(
 	}
 
 	return httpServer.Run(
-		cfg.Path(cfg.TLS.CertFile),
-		cfg.Path(cfg.TLS.KeyFile),
+		cfg.TLSCertPath(),
+		cfg.TLSKeyPath(),
 	)
 }
 
@@ -377,8 +383,8 @@ func ensureTLS(
 	cfg *config.Config,
 ) error {
 	if err := tls.GenerateSelfSignedCert(
-		cfg.Path(cfg.TLS.CertFile),
-		cfg.Path(cfg.TLS.KeyFile),
+		cfg.TLSCertPath(),
+		cfg.TLSKeyPath(),
 		cfg.Server.Hostname,
 	); err != nil {
 		return fmt.Errorf(

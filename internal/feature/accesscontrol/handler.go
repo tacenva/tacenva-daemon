@@ -9,6 +9,7 @@ import (
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
 	tacenvaentity "github.com/tacenva/tacenva-core/entity"
 	"github.com/tacenva/tacpassd/internal/middleware"
+	"github.com/tacenva/tacpassd/internal/reqmethod"
 )
 
 type Handler struct {
@@ -24,25 +25,11 @@ func NewHandler(
 	}
 }
 
-func requireMethod(
-	w http.ResponseWriter,
-	r *http.Request,
-	method string,
-) bool {
-	if r.Method == method {
-		return true
-	}
-
-	w.Header().Set("Allow", method)
-	http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	return false
-}
-
 func (h *Handler) CreateGroup(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodPost) {
+	if !reqmethod.RequireMethod(w, r, http.MethodPost) {
 		return
 	}
 
@@ -73,7 +60,7 @@ func (h *Handler) UpdateGroup(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodPut) {
+	if !reqmethod.RequireMethod(w, r, http.MethodPut) {
 		return
 	}
 
@@ -112,7 +99,7 @@ func (h *Handler) DeleteGroup(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodDelete) {
+	if !reqmethod.RequireMethod(w, r, http.MethodDelete) {
 		return
 	}
 
@@ -143,7 +130,7 @@ func (h *Handler) GroupWithChildren(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodGet) {
+	if !reqmethod.RequireMethod(w, r, http.MethodGet) {
 		return
 	}
 
@@ -175,7 +162,7 @@ func (h *Handler) CreateUnit(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodPost) {
+	if !reqmethod.RequireMethod(w, r, http.MethodPost) {
 		return
 	}
 
@@ -212,7 +199,7 @@ func (h *Handler) UpdateUnit(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodPut) {
+	if !reqmethod.RequireMethod(w, r, http.MethodPut) {
 		return
 	}
 
@@ -251,7 +238,7 @@ func (h *Handler) DeleteUnit(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodDelete) {
+	if !reqmethod.RequireMethod(w, r, http.MethodDelete) {
 		return
 	}
 
@@ -282,7 +269,7 @@ func (h *Handler) SetRevokeUnit(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodPatch) {
+	if !reqmethod.RequireMethod(w, r, http.MethodPatch) {
 		return
 	}
 
@@ -320,7 +307,7 @@ func (h *Handler) UnitList(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodGet) {
+	if !reqmethod.RequireMethod(w, r, http.MethodGet) {
 		return
 	}
 
@@ -356,7 +343,7 @@ func (h *Handler) SetApprovalUser(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodPatch) {
+	if !reqmethod.RequireMethod(w, r, http.MethodPatch) {
 		return
 	}
 
@@ -394,7 +381,7 @@ func (h *Handler) DeleteUser(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, http.MethodDelete) {
+	if !reqmethod.RequireMethod(w, r, http.MethodDelete) {
 		return
 	}
 
@@ -425,7 +412,7 @@ func (h *Handler) GetPublicKeys(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !requireMethod(w, r, "QUERY") {
+	if !reqmethod.RequireMethod(w, r, reqmethod.Query) {
 		return
 	}
 

@@ -10,12 +10,14 @@ import (
 	"strings"
 
 	"github.com/tacenva/tacenva-core/config"
-	"github.com/tacenva/tacpass-core/contract"
+	tacenvacontract "github.com/tacenva/tacenva-core/contract"
+	"github.com/tacenva/tacenva-core/debug"
+	"github.com/tacenva/tacenva-core/genericerror"
 	tacpasscontract "github.com/tacenva/tacpass-core/contract"
-	"github.com/tacenva/tacpass-core/errormessage"
 	"github.com/tacenva/tacpass-core/vault"
 	"github.com/tacenva/tacpass-core/vaultrecord"
 	"github.com/tacenva/tacpassd/internal/middleware"
+	"github.com/tacenva/tacpassd/internal/reqmethod"
 )
 
 type Handler struct {
@@ -32,15 +34,17 @@ func NewHandler(
 	return &Handler{
 		vault:              vault,
 		vaultRecordService: vault.GetVaultRecordService(),
-		vaultDir:           cfg.VaultDir(),
+		vaultDir:           cfg.VaultDir(nil),
 		sotID:              cfg.SotID,
 	}
 }
 
-func (h *Handler) ParseSyncQuery(
-	w http.ResponseWriter,
+// [TODO]
+// This contract just can provide v2, need to provide v1 too. the algorithm is still the same
+
+func parseSyncQuery(
 	r *http.Request,
-) (string, int64, error) {
+) (*tacenvacontract.ChangeMetadata, error) {
 	startChangeID := strings.TrimSpace(
 		r.URL.Query().Get("start_change_id"),
 	)
@@ -49,23 +53,117 @@ func (h *Handler) ParseSyncQuery(
 		r.URL.Query().Get("limit"),
 	)
 	if limitValue == "" {
-		return "", 0, errors.New("limit is required")
+		return nil, errors.New("limit is required")
 	}
 
 	limit, err := strconv.ParseInt(limitValue, 10, 64)
 	if err != nil || limit < 0 {
-		return "", 0, errors.New("limit must be a non-negative integer")
+		return nil, errors.New("limit must be a non-negative integer")
 	}
 
-	return startChangeID, limit, nil
+	metadata := &tacenvacontract.ChangeMetadata{
+		ChangeID: startChangeID,
+		Count:    limit,
+	}
+
+	debug.LogJSON("parsed sync query metadata", metadata)
+
+	return metadata, nil
+}
+
+func validateChangeRequestVersion(r *http.Request) error {
+	switch middleware.GetAPIVersion(r) {
+	case "v1":
+		if r.Method != http.MethodGet {
+			return errors.New("v1 requires GET")
+		}
+
+	case middleware.Version:
+		if r.Method != reqmethod.Query {
+			return errors.New("v2 requires QUERY")
+		}
+
+	default:
+		return errors.New("unsupported API version")
+	}
+
+	return nil
+}
+
+func parseChangeMetadata(
+	r *http.Request,
+) (*tacenvacontract.ChangeMetadata, error) {
+	if err := validateChangeRequestVersion(r); err != nil {
+		return nil, err
+	}
+
+	var metadata tacenvacontract.ChangeMetadata
+
+	if middleware.GetAPIVersion(r) == "v1" {
+		return parseSyncQuery(r)
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&metadata); err != nil {
+		return nil, err
+	}
+
+	debug.LogJSON("parsed change metadata", metadata)
+
+	return &metadata, nil
+}
+
+func parseChangeID(
+	r *http.Request,
+) (string, error) {
+	if err := validateChangeRequestVersion(r); err != nil {
+		return "", err
+	}
+
+	var changeID string
+
+	if middleware.GetAPIVersion(r) == "v1" {
+		changeID = strings.TrimSpace(
+			r.URL.Query().Get("start_change_id"),
+		)
+	} else {
+		var metadata tacenvacontract.ChangeMetadata
+		if err := json.NewDecoder(r.Body).Decode(&metadata); err != nil {
+			return "", err
+		}
+
+		changeID = metadata.ChangeID
+	}
+
+	debug.LogJSON(
+		"parsed change ID",
+		tacenvacontract.ChangeMetadata{
+			ChangeID: changeID,
+		},
+	)
+
+	return changeID, nil
+}
+
+func parsePendingMetadata(
+	r *http.Request,
+) (*tacenvacontract.ChangeMetadata, error) {
+	switch middleware.GetAPIVersion(r) {
+	case "v1":
+		return parseSyncQuery(r)
+
+	case middleware.Version:
+		return nil, nil
+
+	default:
+		return nil, errors.New("unsupported API version")
+	}
 }
 
 func (h *Handler) SyncVault(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	if !reqmethod.RequireMethod(w, r, http.MethodPost) {
 		return
 	}
 
@@ -76,22 +174,22 @@ func (h *Handler) SyncVault(
 	}
 
 	var pendingChange tacpasscontract.PendingVaultChange
-
 	if err := json.NewDecoder(r.Body).Decode(&pendingChange); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	startChangeID, limit, err := h.ParseSyncQuery(w, r)
+	metadata, err := parsePendingMetadata(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if metadata != nil {
+		pendingChange.Metadata = metadata
+	}
 
 	allowedChanges, err := h.vault.Sot.Sync(
 		authorizedUser,
-		startChangeID,
-		limit,
 		&pendingChange,
 	)
 	if err != nil {
@@ -109,28 +207,21 @@ func (h *Handler) VaultChangeCount(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	startChangeID := strings.TrimSpace(
-		r.URL.Query().Get("start_change_id"),
-	)
+	startChangeID, err := parseChangeID(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	pendingTotalChanges, err := h.vault.Sot.GetChangeCount(
 		authorizedUser,
@@ -141,57 +232,35 @@ func (h *Handler) VaultChangeCount(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
-	_ = json.NewEncoder(w).Encode(
-		pendingTotalChanges,
-	)
+	_ = json.NewEncoder(w).Encode(pendingTotalChanges)
 }
 
 func (h *Handler) GetVaultChangesAfter(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	startChangeID, limit, err := h.ParseSyncQuery(
-		w,
-		r,
-	)
+	req, err := parseChangeMetadata(r)
 	if err != nil {
-		http.Error(
-			w,
-			err.Error(),
-			http.StatusBadRequest,
-		)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 
 	changes, err := h.vault.Sot.GetChangesAfter(
 		authorizedUser,
-		startChangeID,
-		limit,
+		req,
 	)
 	if err != nil {
 		h.handleServiceError(w, err)
@@ -200,11 +269,7 @@ func (h *Handler) GetVaultChangesAfter(
 
 	// debug.LogJSON("changes", changes)
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
 	_ = json.NewEncoder(w).Encode(changes)
@@ -214,32 +279,19 @@ func (h *Handler) GetRecordSyncLatestChangeID(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	vaultID, ok := getVaultID(r)
 	if !ok {
-		http.Error(
-			w,
-			"vault id is required",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "vault id is required", http.StatusBadRequest)
 		return
 	}
 
@@ -251,11 +303,7 @@ func (h *Handler) GetRecordSyncLatestChangeID(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
 	_ = json.NewEncoder(w).Encode(
@@ -271,32 +319,19 @@ func (h *Handler) GetRecordBlob(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	vaultID, ok := getVaultID(r)
 	if !ok {
-		http.Error(
-			w,
-			"vault id is required",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "vault id is required", http.StatusBadRequest)
 		return
 	}
 
@@ -310,11 +345,7 @@ func (h *Handler) GetRecordBlob(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/octet-stream",
-	)
-
+	w.Header().Set("Content-Type", "application/octet-stream")
 	w.WriteHeader(http.StatusOK)
 
 	_, _ = w.Write(data)
@@ -324,52 +355,32 @@ func (h *Handler) StoreRecordBlob(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodPost {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodPost) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	vaultID, ok := getVaultID(r)
 	if !ok {
-		http.Error(
-			w,
-			"vault id is required",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "vault id is required", http.StatusBadRequest)
 		return
 	}
+
+	defer r.Body.Close()
 
 	data, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(
-			w,
-			"failed to read request body",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "failed to read request body", http.StatusBadRequest)
 		return
 	}
-	defer r.Body.Close()
 
 	if len(data) == 0 {
-		http.Error(
-			w,
-			"request body cannot be empty",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "request body cannot be empty", http.StatusBadRequest)
 		return
 	}
 
@@ -390,38 +401,27 @@ func (h *Handler) RecordChangeCount(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	vaultID, ok := getVaultID(r)
 	if !ok {
-		http.Error(
-			w,
-			"vault id is required",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "vault id is required", http.StatusBadRequest)
 		return
 	}
 
-	startChangeID := strings.TrimSpace(
-		r.URL.Query().Get("start_change_id"),
-	)
+	startChangeID, err := parseChangeID(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	count, err := h.vaultRecordService.Remote.GetChangeCount(
 		vaultID,
@@ -432,16 +432,13 @@ func (h *Handler) RecordChangeCount(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
 	_ = json.NewEncoder(w).Encode(
-		contract.PendingTotalChanges{
-			Count: count,
+		tacenvacontract.ChangeMetadata{
+			ChangeID: startChangeID,
+			Count:    count,
 		},
 	)
 }
@@ -450,62 +447,38 @@ func (h *Handler) GetRecordChangesAfter(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	vaultID, ok := getVaultID(r)
 	if !ok {
-		http.Error(
-			w,
-			"vault id is required",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "vault id is required", http.StatusBadRequest)
 		return
 	}
 
-	startChangeID, limit, err := h.ParseSyncQuery(
-		w,
-		r,
-	)
+	req, err := parseChangeMetadata(r)
 	if err != nil {
-		http.Error(
-			w,
-			err.Error(),
-			http.StatusBadRequest,
-		)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 
 	changes, err := h.vaultRecordService.Remote.GetChangesAfter(
 		vaultID,
-		startChangeID,
-		limit,
+		req,
 	)
 	if err != nil {
 		h.handleServiceError(w, err)
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
 	_ = json.NewEncoder(w).Encode(changes)
@@ -515,44 +488,35 @@ func (h *Handler) SyncRecord(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodPost {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodPost) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	vaultID, ok := getVaultID(r)
 	if !ok {
-		http.Error(
-			w,
-			"vault id is required",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "vault id is required", http.StatusBadRequest)
 		return
 	}
 
-	var pendingChange contract.PendingVaultRecordChange
-
+	var pendingChange tacpasscontract.PendingVaultRecordChange
 	if err := json.NewDecoder(r.Body).Decode(&pendingChange); err != nil {
-		http.Error(
-			w,
-			"invalid request body",
-			http.StatusBadRequest,
-		)
+		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
+	}
+
+	metadata, err := parsePendingMetadata(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if metadata != nil {
+		pendingChange.Metadata = metadata
 	}
 
 	if len(pendingChange.SyncChanges) == 0 {
@@ -560,23 +524,9 @@ func (h *Handler) SyncRecord(
 		return
 	}
 
-	startChangeID, limit, err := h.ParseSyncQuery(
-		w,
-		r,
-	)
-	if err != nil {
-		http.Error(
-			w,
-			err.Error(),
-			http.StatusBadRequest,
-		)
-	}
-
 	err = h.vaultRecordService.Remote.SyncOnSot(
 		authorizedUser,
 		vaultID,
-		startChangeID,
-		limit,
 		&pendingChange,
 	)
 	if err != nil {
@@ -591,22 +541,13 @@ func (h *Handler) AllAccessGroup(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if r.Method != http.MethodGet {
-		http.Error(
-			w,
-			"method not allowed",
-			http.StatusMethodNotAllowed,
-		)
+	if !reqmethod.RequireMethod(w, r, http.MethodGet) {
 		return
 	}
 
 	authorizedUser := middleware.GetauthorizedUser(r)
 	if authorizedUser == nil {
-		http.Error(
-			w,
-			"unauthorized",
-			http.StatusUnauthorized,
-		)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
@@ -618,16 +559,10 @@ func (h *Handler) AllAccessGroup(
 		return
 	}
 
-	w.Header().Set(
-		"Content-Type",
-		"application/json",
-	)
-
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
-	_ = json.NewEncoder(w).Encode(
-		pendingTotalChanges,
-	)
+	_ = json.NewEncoder(w).Encode(pendingTotalChanges)
 }
 
 func (h *Handler) handleServiceError(
@@ -636,33 +571,25 @@ func (h *Handler) handleServiceError(
 ) {
 	log.Printf("err: %s", err)
 	switch {
-	case errors.Is(err, errormessage.ErrPermission):
-		http.Error(
-			w,
-			"forbidden",
-			http.StatusForbidden,
-		)
+	case errors.Is(err, genericerror.ErrPermissionDenied):
+		http.Error(w, "forbidden", http.StatusForbidden)
 
-	case errors.Is(err, errormessage.ErrNotFound):
-		http.Error(
-			w,
-			"vault not found",
-			http.StatusNotFound,
-		)
+	// case errors.Is(err, genericerror):
+	// 	http.Error(
+	// 		w,
+	// 		"vault not found",
+	// 		http.StatusNotFound,
+	// 	)
 
-	case errors.Is(err, errormessage.ErrNameEmpty):
-		http.Error(
-			w,
-			"vault name cannot be empty",
-			http.StatusBadRequest,
-		)
+	// case errors.Is(err, errormessage.ErrNameEmpty):
+	// 	http.Error(
+	// 		w,
+	// 		"vault name cannot be empty",
+	// 		http.StatusBadRequest,
+	// 	)
 
 	default:
-		http.Error(
-			w,
-			"internal server error",
-			http.StatusInternalServerError,
-		)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}
 }
 

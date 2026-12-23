@@ -79,7 +79,17 @@ func (r *Router) registerVaultRoutes(
 	)
 
 	r.handle(
+		"QUERY /vault/changes/count",
+		handler.VaultChangeCount,
+	)
+
+	r.handle(
 		"GET /vault/changes",
+		handler.GetVaultChangesAfter,
+	)
+
+	r.handle(
+		"QUERY /vault/changes",
 		handler.GetVaultChangesAfter,
 	)
 
@@ -111,7 +121,17 @@ func (r *Router) registerVaultRoutes(
 	)
 
 	r.handle(
+		"QUERY /vault/{vaultID}/record/changes/count",
+		handler.RecordChangeCount,
+	)
+
+	r.handle(
 		"GET /vault/{vaultID}/record/changes",
+		handler.GetRecordChangesAfter,
+	)
+
+	r.handle(
+		"QUERY /vault/{vaultID}/record/changes",
 		handler.GetRecordChangesAfter,
 	)
 
