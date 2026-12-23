@@ -138,11 +138,9 @@ func Run(dev bool) error {
 		cfg.SotID,
 	)
 
-	// [TODO] FIXING nil to be exist function
 	tacvarsservices := tacvarsapp.NewRemoteServices(
 		appDB,
 		tacenvaService,
-		nil,
 	)
 
 	switch {

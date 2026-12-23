@@ -10,18 +10,8 @@ func (r *Router) registerServiceRoutes(
 ) {
 	// service
 	r.handleV2(
-		"GET /service/changes/count",
-		handler.ServiceChangeCount,
-	)
-
-	r.handleV2(
 		"QUERY /service/changes/count",
 		handler.ServiceChangeCount,
-	)
-
-	r.handleV2(
-		"GET /service/changes",
-		handler.GetServiceChangesAfter,
 	)
 
 	r.handleV2(
@@ -46,18 +36,8 @@ func (r *Router) registerEnvironmentRoutes(
 ) {
 	// environment
 	r.handleV2(
-		"GET /environment/changes/count",
-		handler.EnvironmentChangeCount,
-	)
-
-	r.handleV2(
 		"QUERY /environment/changes/count",
 		handler.EnvironmentChangeCount,
-	)
-
-	r.handleV2(
-		"GET /environment/changes",
-		handler.GetEnvironmentChangesAfter,
 	)
 
 	r.handleV2(
