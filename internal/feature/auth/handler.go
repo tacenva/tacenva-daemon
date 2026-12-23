@@ -9,7 +9,7 @@ import (
 	"github.com/tacenva/tacenva-core/config"
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
 	tacenvaentity "github.com/tacenva/tacenva-core/entity"
-	"github.com/tacenva/tacpassd/internal/middleware"
+	"github.com/tacenva/tacenva-daemon/internal/middleware"
 )
 
 type Handler struct {

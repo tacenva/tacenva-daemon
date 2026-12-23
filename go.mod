@@ -1,4 +1,4 @@
-module github.com/tacenva/tacpassd
+module github.com/tacenva/tacenva-daemon
 
 go 1.27.2
 

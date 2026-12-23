@@ -1,6 +1,6 @@
 
 name: Build Go Binary
-description: Setup Go and build tacpassd for the target platform
+description: Setup Go and build tacenva-daemon for the target platform
 
 inputs:
   goos:
@@ -52,7 +52,7 @@ runs:
       run: |
         mkdir -p dist
 
-        NAME="tacpassd-${GOOS}-${GOARCH}"
+        NAME="tacenva-daemon-${GOOS}-${GOARCH}"
 
         if [ "$GOOS" = "windows" ]; then
           NAME="${NAME}.exe"
@@ -68,8 +68,8 @@ runs:
 
         go build \
           -trimpath \
-          -ldflags="-s -w -X github.com/tacenva/tacpassd/internal/app.Version=${VERSION}" \
+          -ldflags="-s -w -X github.com/tacenva/tacenva-daemon/internal/app.Version=${VERSION}" \
           -o "dist/${NAME}" \
-          ./cmd/tacpassd
+          ./cmd/tacenva-daemon
 
         echo "binary=dist/${NAME}" >> "$GITHUB_OUTPUT"

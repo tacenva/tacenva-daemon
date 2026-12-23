@@ -12,11 +12,11 @@ import (
 	"github.com/tacenva/tacenva-core/config"
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
 	"github.com/tacenva/tacenva-core/genericerror"
+	"github.com/tacenva/tacenva-daemon/internal/middleware"
+	"github.com/tacenva/tacenva-daemon/internal/reqmethod"
 	tacpasscontract "github.com/tacenva/tacpass-core/contract"
 	"github.com/tacenva/tacpass-core/vault"
 	"github.com/tacenva/tacpass-core/vaultrecord"
-	"github.com/tacenva/tacpassd/internal/middleware"
-	"github.com/tacenva/tacpassd/internal/reqmethod"
 )
 
 type Handler struct {

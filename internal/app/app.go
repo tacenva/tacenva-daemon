@@ -9,16 +9,16 @@ import (
 	corebackup "github.com/tacenva/tacenva-core/backup"
 	"github.com/tacenva/tacenva-core/config"
 	tacenvaentity "github.com/tacenva/tacenva-core/entity"
+	"github.com/tacenva/tacenva-daemon/internal/feature/accesscontrol"
+	"github.com/tacenva/tacenva-daemon/internal/feature/auth"
+	backuphandler "github.com/tacenva/tacenva-daemon/internal/feature/backup"
+	"github.com/tacenva/tacenva-daemon/internal/feature/vault"
+	"github.com/tacenva/tacenva-daemon/internal/mdns"
+	"github.com/tacenva/tacenva-daemon/internal/middleware"
+	"github.com/tacenva/tacenva-daemon/internal/server"
+	"github.com/tacenva/tacenva-daemon/internal/tls"
+	"github.com/tacenva/tacenva-daemon/internal/vpn"
 	tacpassapp "github.com/tacenva/tacpass-core/app"
-	"github.com/tacenva/tacpassd/internal/feature/accesscontrol"
-	"github.com/tacenva/tacpassd/internal/feature/auth"
-	backuphandler "github.com/tacenva/tacpassd/internal/feature/backup"
-	"github.com/tacenva/tacpassd/internal/feature/vault"
-	"github.com/tacenva/tacpassd/internal/mdns"
-	"github.com/tacenva/tacpassd/internal/middleware"
-	"github.com/tacenva/tacpassd/internal/server"
-	"github.com/tacenva/tacpassd/internal/tls"
-	"github.com/tacenva/tacpassd/internal/vpn"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -259,7 +259,7 @@ func runRestore(
 
 	fmt.Println()
 	fmt.Println("Restore prepared successfully.")
-	fmt.Println("Restart tacpassd to apply the restore.")
+	fmt.Println("Restart tacenva to apply the restore.")
 
 	return nil
 }

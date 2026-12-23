@@ -3,11 +3,11 @@ package server
 import (
 	"net/http"
 
-	"github.com/tacenva/tacpassd/internal/feature/accesscontrol"
-	"github.com/tacenva/tacpassd/internal/feature/auth"
-	"github.com/tacenva/tacpassd/internal/feature/backup"
-	"github.com/tacenva/tacpassd/internal/feature/vault"
-	"github.com/tacenva/tacpassd/internal/middleware"
+	"github.com/tacenva/tacenva-daemon/internal/feature/accesscontrol"
+	"github.com/tacenva/tacenva-daemon/internal/feature/auth"
+	"github.com/tacenva/tacenva-daemon/internal/feature/backup"
+	"github.com/tacenva/tacenva-daemon/internal/feature/vault"
+	"github.com/tacenva/tacenva-daemon/internal/middleware"
 )
 
 type Router struct {

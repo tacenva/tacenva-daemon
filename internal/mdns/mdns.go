@@ -46,7 +46,7 @@ func Start(name string, port int) (*Server, error) {
 	}
 
 	txt := []string{
-		"service=tacpassd",
+		"service=tacenva-daemon,tacpassd",
 		"version=1",
 	}
 
