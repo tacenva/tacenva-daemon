@@ -11,7 +11,6 @@ import (
 
 	"github.com/tacenva/tacenva-core/config"
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
-	"github.com/tacenva/tacenva-core/debug"
 	"github.com/tacenva/tacenva-core/genericerror"
 	tacpasscontract "github.com/tacenva/tacpass-core/contract"
 	"github.com/tacenva/tacpass-core/vault"
@@ -66,8 +65,6 @@ func parseSyncQuery(
 		Count:    limit,
 	}
 
-	debug.LogJSON("parsed sync query metadata", metadata)
-
 	return metadata, nil
 }
 
@@ -107,8 +104,6 @@ func parseChangeMetadata(
 		return nil, err
 	}
 
-	debug.LogJSON("parsed change metadata", metadata)
-
 	return &metadata, nil
 }
 
@@ -133,13 +128,6 @@ func parseChangeID(
 
 		changeID = metadata.ChangeID
 	}
-
-	debug.LogJSON(
-		"parsed change ID",
-		tacenvacontract.ChangeMetadata{
-			ChangeID: changeID,
-		},
-	)
 
 	return changeID, nil
 }
@@ -266,8 +254,6 @@ func (h *Handler) GetVaultChangesAfter(
 		h.handleServiceError(w, err)
 		return
 	}
-
-	// debug.LogJSON("changes", changes)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
