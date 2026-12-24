@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strings"
 
 	"github.com/tacenva/tacenva-core/config"
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
@@ -13,23 +12,27 @@ import (
 	"github.com/tacenva/tacenva-daemon/internal/middleware"
 	"github.com/tacenva/tacenva-daemon/internal/reqmethod"
 	tacvarscontract "github.com/tacenva/tacvars-core/contract"
+	"github.com/tacenva/tacvars-core/environmentkey"
 	"github.com/tacenva/tacvars-core/service"
 )
 
 type Handler struct {
-	serviceService *service.SotService
-	serviceDir     string
-	sotID          string
+	serviceService       *service.SotService
+	environmentKeySerice *environmentkey.RemoteService
+	serviceDir           string
+	sotID                string
 }
 
 func NewHandler(
 	serviceService *service.SotService,
+	environmentKeySerice *environmentkey.RemoteService,
 	cfg *config.Config,
 ) *Handler {
 	return &Handler{
-		serviceService: serviceService,
-		serviceDir:     cfg.ServiceDir(nil),
-		sotID:          cfg.SotID,
+		serviceService:       serviceService,
+		environmentKeySerice: environmentKeySerice,
+		serviceDir:           cfg.ServiceDir(nil),
+		sotID:                cfg.SotID,
 	}
 }
 
@@ -97,7 +100,7 @@ func (h *Handler) ServiceChangeCount(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
+	if !reqmethod.RequireMethod(w, r, reqmethod.Query) {
 		return
 	}
 
@@ -132,7 +135,7 @@ func (h *Handler) GetServiceChangesAfter(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
+	if !reqmethod.RequireMethod(w, r, reqmethod.Query) {
 		return
 	}
 
@@ -217,18 +220,4 @@ func (h *Handler) handleServiceError(
 	default:
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}
-}
-
-func getServiceID(
-	r *http.Request,
-) (string, bool) {
-	serviceID := strings.TrimSpace(
-		r.PathValue("serviceID"),
-	)
-
-	if serviceID == "" {
-		return "", false
-	}
-
-	return serviceID, true
 }

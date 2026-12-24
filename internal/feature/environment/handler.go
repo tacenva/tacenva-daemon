@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strings"
 
 	"github.com/tacenva/tacenva-core/config"
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
@@ -14,22 +13,26 @@ import (
 	"github.com/tacenva/tacenva-daemon/internal/reqmethod"
 	tacvarscontract "github.com/tacenva/tacvars-core/contract"
 	"github.com/tacenva/tacvars-core/environment"
+	"github.com/tacenva/tacvars-core/environmentvalue"
 )
 
 type Handler struct {
-	environmentSerice *environment.SotService
-	serviceDir        string
-	sotID             string
+	environmentSerice      *environment.SotService
+	environmentValueSerice *environmentvalue.RemoteService
+	serviceDir             string
+	sotID                  string
 }
 
 func NewHandler(
 	environmentSerice *environment.SotService,
+	environmentValueSerice *environmentvalue.RemoteService,
 	cfg *config.Config,
 ) *Handler {
 	return &Handler{
-		environmentSerice: environmentSerice,
-		serviceDir:        cfg.ServiceDir(nil),
-		sotID:             cfg.SotID,
+		environmentSerice:      environmentSerice,
+		environmentValueSerice: environmentValueSerice,
+		serviceDir:             cfg.ServiceDir(nil),
+		sotID:                  cfg.SotID,
 	}
 }
 
@@ -83,7 +86,7 @@ func (h *Handler) SyncEnvironment(
 		&pendingChange,
 	)
 	if err != nil {
-		h.handleEnvironmentError(w, err)
+		h.handleServiceError(w, err)
 		return
 	}
 
@@ -97,7 +100,7 @@ func (h *Handler) EnvironmentChangeCount(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
+	if !reqmethod.RequireMethod(w, r, reqmethod.Query) {
 		return
 	}
 
@@ -118,7 +121,7 @@ func (h *Handler) EnvironmentChangeCount(
 		startChangeID,
 	)
 	if err != nil {
-		h.handleEnvironmentError(w, err)
+		h.handleServiceError(w, err)
 		return
 	}
 
@@ -132,7 +135,7 @@ func (h *Handler) GetEnvironmentChangesAfter(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	if !reqmethod.RequireMethod(w, r, http.MethodGet, reqmethod.Query) {
+	if !reqmethod.RequireMethod(w, r, reqmethod.Query) {
 		return
 	}
 
@@ -153,7 +156,7 @@ func (h *Handler) GetEnvironmentChangesAfter(
 		req,
 	)
 	if err != nil {
-		h.handleEnvironmentError(w, err)
+		h.handleServiceError(w, err)
 		return
 	}
 
@@ -163,7 +166,7 @@ func (h *Handler) GetEnvironmentChangesAfter(
 	_ = json.NewEncoder(w).Encode(changes)
 }
 
-func (h *Handler) handleEnvironmentError(
+func (h *Handler) handleServiceError(
 	w http.ResponseWriter,
 	err error,
 ) {
@@ -189,18 +192,4 @@ func (h *Handler) handleEnvironmentError(
 	default:
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 	}
-}
-
-func getEnvironmentID(
-	r *http.Request,
-) (string, bool) {
-	serviceID := strings.TrimSpace(
-		r.PathValue("serviceID"),
-	)
-
-	if serviceID == "" {
-		return "", false
-	}
-
-	return serviceID, true
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/tacenva/tacenva-daemon/internal/feature/environment"
+	"github.com/tacenva/tacenva-daemon/internal/feature/environmentrecord"
 	"github.com/tacenva/tacenva-daemon/internal/feature/service"
 
 	"github.com/tacenva/tacenva-core/config"
@@ -317,11 +318,19 @@ func serve(
 
 	serviceHandler := service.NewHandler(
 		tacvarsService.Service,
+		tacvarsService.EnvironmentKey,
 		cfg,
 	)
 
 	environmentHandler := environment.NewHandler(
 		tacvarsService.Environment,
+		tacvarsService.EnvironmentValue,
+		cfg,
+	)
+
+	environmentRecordHandler := environmentrecord.NewHandler(
+		tacvarsService.EnvironmentValue,
+		tacvarsService.EnvironmentKey,
 		cfg,
 	)
 
@@ -341,6 +350,7 @@ func serve(
 		vaultHandler,
 		serviceHandler,
 		environmentHandler,
+		environmentRecordHandler,
 		backupHandler,
 	)
 

@@ -7,6 +7,7 @@ import (
 	"github.com/tacenva/tacenva-daemon/internal/feature/auth"
 	"github.com/tacenva/tacenva-daemon/internal/feature/backup"
 	"github.com/tacenva/tacenva-daemon/internal/feature/environment"
+	"github.com/tacenva/tacenva-daemon/internal/feature/environmentrecord"
 	"github.com/tacenva/tacenva-daemon/internal/feature/service"
 	"github.com/tacenva/tacenva-daemon/internal/feature/vault"
 	"github.com/tacenva/tacenva-daemon/internal/middleware"
@@ -24,6 +25,7 @@ func NewRouter(
 	vaultHandler *vault.Handler,
 	serviceHandler *service.Handler,
 	environmentHandler *environment.Handler,
+	environmentRecordHandler *environmentrecord.Handler,
 	backupHandler *backup.Handler,
 ) http.Handler {
 	router := &Router{
@@ -38,6 +40,7 @@ func NewRouter(
 	router.registerServiceRoutes(serviceHandler)
 	router.registerEnvironmentRoutes(environmentHandler)
 	router.registerBackupRoutes(backupHandler)
+	router.registerEnvironmentRecordRoutes(environmentRecordHandler)
 
 	return router.mux
 }
