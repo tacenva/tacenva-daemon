@@ -195,16 +195,20 @@ func certificateIsValid(
 func loadCertificate(
 	certFile string,
 ) (*x509.Certificate, error) {
-	data, err := os.ReadFile(certFile)
+	root, err := os.OpenRoot(filepath.Dir(certFile))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+
+	data, err := root.ReadFile(filepath.Base(certFile))
 	if err != nil {
 		return nil, err
 	}
 
 	block, _ := pem.Decode(data)
 	if block == nil {
-		return nil, fmt.Errorf(
-			"invalid certificate PEM",
-		)
+		return nil, fmt.Errorf("invalid certificate PEM")
 	}
 
 	if block.Type != "CERTIFICATE" {
@@ -214,9 +218,7 @@ func loadCertificate(
 		)
 	}
 
-	certificate, err := x509.ParseCertificate(
-		block.Bytes,
-	)
+	certificate, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"parse certificate: %w",
@@ -230,25 +232,27 @@ func loadCertificate(
 func loadPrivateKey(
 	keyFile string,
 ) (*rsa.PrivateKey, error) {
-	data, err := os.ReadFile(keyFile)
+	root, err := os.OpenRoot(filepath.Dir(keyFile))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+
+	data, err := root.ReadFile(filepath.Base(keyFile))
 	if err != nil {
 		return nil, err
 	}
 
 	block, _ := pem.Decode(data)
 	if block == nil {
-		return nil, fmt.Errorf(
-			"invalid private key PEM",
-		)
+		return nil, fmt.Errorf("invalid private key PEM")
 	}
 
 	var privateKey *rsa.PrivateKey
 
 	switch block.Type {
 	case "PRIVATE KEY":
-		key, err := x509.ParsePKCS8PrivateKey(
-			block.Bytes,
-		)
+		key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 		if err != nil {
 			return nil, fmt.Errorf(
 				"parse PKCS#8 private key: %w",
@@ -257,20 +261,13 @@ func loadPrivateKey(
 		}
 
 		var ok bool
-
 		privateKey, ok = key.(*rsa.PrivateKey)
 		if !ok {
-			return nil, fmt.Errorf(
-				"private key is not RSA",
-			)
+			return nil, fmt.Errorf("private key is not RSA")
 		}
 
 	case "RSA PRIVATE KEY":
-		var err error
-
-		privateKey, err = x509.ParsePKCS1PrivateKey(
-			block.Bytes,
-		)
+		privateKey, err = x509.ParsePKCS1PrivateKey(block.Bytes)
 		if err != nil {
 			return nil, fmt.Errorf(
 				"parse PKCS#1 private key: %w",
@@ -292,16 +289,6 @@ func writePrivateKey(
 	keyFile string,
 	privateKey *rsa.PrivateKey,
 ) error {
-	if err := os.MkdirAll(
-		filepath.Dir(keyFile),
-		0700,
-	); err != nil {
-		return fmt.Errorf(
-			"create key directory: %w",
-			err,
-		)
-	}
-
 	keyDER, err := x509.MarshalPKCS8PrivateKey(
 		privateKey,
 	)
@@ -317,8 +304,17 @@ func writePrivateKey(
 		Bytes: keyDER,
 	})
 
-	if err := os.WriteFile(
-		keyFile,
+	root, err := os.OpenRoot(filepath.Dir(keyFile))
+	if err != nil {
+		return fmt.Errorf(
+			"open key directory: %w",
+			err,
+		)
+	}
+	defer root.Close()
+
+	if err := root.WriteFile(
+		filepath.Base(keyFile),
 		data,
 		0600,
 	); err != nil {
@@ -336,16 +332,6 @@ func writeCertificate(
 	privateKey *rsa.PrivateKey,
 	hostname string,
 ) error {
-	if err := os.MkdirAll(
-		filepath.Dir(certFile),
-		0700,
-	); err != nil {
-		return fmt.Errorf(
-			"create cert directory: %w",
-			err,
-		)
-	}
-
 	serialLimit := new(big.Int).Lsh(
 		big.NewInt(1),
 		128,
@@ -391,12 +377,6 @@ func writeCertificate(
 
 		BasicConstraintsValid: true,
 
-		// This is the important part for:
-		//
-		// https://archpc.local:49153
-		//
-		// Modern TLS clients validate the hostname
-		// against SAN, not CommonName.
 		DNSNames: []string{
 			hostname,
 		},
@@ -423,8 +403,17 @@ func writeCertificate(
 		Bytes: certDER,
 	})
 
-	if err := os.WriteFile(
-		certFile,
+	root, err := os.OpenRoot(filepath.Dir(certFile))
+	if err != nil {
+		return fmt.Errorf(
+			"open cert directory: %w",
+			err,
+		)
+	}
+	defer root.Close()
+
+	if err := root.WriteFile(
+		filepath.Base(certFile),
 		data,
 		0600,
 	); err != nil {
