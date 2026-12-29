@@ -1,0 +1,22 @@
+# Build artifacts
+/build/
+/dist/
+
+# Go binaries
+/tacenva-daemon
+/tacenva-daemon.exe
+
+# # Arch Linux packages
+# /packaging/arch/*.pkg.tar
+# /packaging/arch/*.pkg.tar.*
+# /packaging/arch/tacenva-daemon
+
+# # Arch Linux build directories
+# /packaging/arch/src/
+# /packaging/arch/pkg/
+
+# Temporary files
+*.tmp
+*.log
+
+/packaging/
