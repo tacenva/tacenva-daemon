@@ -4,10 +4,11 @@ go 1.27.2
 
 require (
 	github.com/hashicorp/mdns v1.0.7
-	github.com/tacenva/tacenva-core v1.0.0
-	github.com/tacenva/tacpass-core v1.0.0
-	gorm.io/driver/sqlite v1.6.0
-	gorm.io/gorm v1.31.2
+	github.com/oklog/ulid/v2 v2.1.2
+	github.com/tacenva/tacenva-core v1.0.0-alpha.8
+	github.com/tacenva/tacpass-core v1.0.0-alpha.11
+	github.com/tacenva/tacpassd v1.0.0-alpha.13
+	github.com/tacenva/tacvars-core v1.0.0-alpha.1
 )
 
 require (
@@ -16,8 +17,7 @@ require (
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/mattn/go-sqlite3 v1.14.52 // indirect
 	github.com/miekg/dns v1.1.72 // indirect
-	github.com/oklog/ulid/v2 v2.1.2 // indirect
-	github.com/tacenva/database v1.0.0 // indirect
+	github.com/tacenva/database v1.0.2 // indirect
 	golang.org/x/crypto v0.56.0 // indirect
 	golang.org/x/mod v0.38.0 // indirect
 	golang.org/x/net v0.57.0 // indirect
@@ -25,4 +25,6 @@ require (
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.41.0 // indirect
 	golang.org/x/tools v0.48.0 // indirect
+	gorm.io/driver/sqlite v1.6.0 // indirect
+	gorm.io/gorm v1.31.2 // indirect
 )
